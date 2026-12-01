@@ -7,6 +7,7 @@ import GoalSlider from "./GoalSlider";
 import { Calendar, Folder, Gear, List, Pause, Play } from "./icons";
 import Sessions from "./Sessions";
 import Projects from "./Projects";
+import ProjectPicker from "./ProjectPicker";
 import Month from "./Month";
 import { formatDuration } from "./format";
 
@@ -76,7 +77,8 @@ export default function App() {
         <button className="link" aria-label="Next day" disabled={isToday} onClick={() => step(-1)}>&gt;</button>
       </div>
       <p className="hero">{formatDuration(remainingSeconds(data, now, day)).replace(/^(-?)(\d):/, "$10$2:")}</p>
-      <div className="rule"><span className="label">left</span></div>
+      <div className="rule"><span className="label">left</span>
+        {isToday && <ProjectPicker data={data} run={run} />}</div>
       <div className="progress">
         <div className="track"><div className="fill" style={{ width: `${pct}%` }} /></div>
         <span className="label">{fmtH(wm)}/{goalH}</span>

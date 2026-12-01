@@ -10,7 +10,7 @@ Done when: the main page has a small project picker, styled with the shared "Ins
 Risk: low
 Status: in-progress
 - [x] M6.1 Store the current project (or none) in the JSON file, with unit tests
-- [ ] M6.2 Project picker on the main page using the shared style tokens
+- [x] M6.2 Project picker on the main page using the shared style tokens
 - [ ] M6.3 Auto-assign worked time to the current project, with unit tests
 - [ ] M6.4 Split the assignment when the project is switched while the timer runs, with unit tests
 - [ ] M6.5 Countdown digits and progress bar in the current project's colour, grey when none, dimmed when paused
