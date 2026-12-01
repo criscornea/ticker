@@ -1,13 +1,13 @@
 # Project
 
-<!-- One paragraph: what this project is. Filled by /kickoff. -->
+Ticker is a single-user desktop time tracker built with Tauri (Rust backend, React + TypeScript frontend). The user sets a daily work goal and a countdown shows how much work time is left in the day. At the end of the day the user splits the day's timeline by hour into projects/categories, and a month view summarises the time per project/category (pie chart and similar). Data is stored locally in a file on the Desktop; no sync, no accounts. The UI must look and feel like a minimalist native desktop app, not a web page: no Bootstrap-style rounded buttons or generic web UI kits.
 
 ## Commands
 
 <!-- Filled by planner. Build-check runs scripts/check.sh if present, else auto-detects the stack. -->
-- dev:
-- test:
-- check: `.claude/skills/build-check/check.sh`
+- dev: `npm run tauri dev`
+- test: `npm test && (cd src-tauri && cargo test)`
+- check: `.claude/skills/build-check/check.sh` (runs `scripts/check.sh`: `npm run build`, `npm test`, `cargo clippy`, `cargo test`)
 
 ## Workflow
 
