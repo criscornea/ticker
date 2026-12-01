@@ -18,6 +18,7 @@ fn now_ms() -> i64 {
 fn update(store: &Store, f: impl FnOnce(&mut Data) -> Result<(), String>) -> Result<Data, String> {
     let path = store.0.lock().map_err(|e| e.to_string())?;
     let mut data = storage::load(&path)?;
+    data.flush(now_ms());
     f(&mut data)?;
     storage::save(&path, &data)?;
     Ok(data)
@@ -95,7 +96,7 @@ fn assign_range(store: State<Store>, project: u32, start: i64, end: i64) -> Resu
 
 #[tauri::command]
 fn set_current_project(store: State<Store>, project: Option<u32>) -> Result<Data, String> {
-    update(&store, |d| d.set_current_project(project))
+    update(&store, |d| d.set_current_project(project, now_ms()))
 }
 
 #[tauri::command]

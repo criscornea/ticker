@@ -219,12 +219,30 @@ impl Data {
     }
 
     /// Choose the current project (or none).
-    pub fn set_current_project(&mut self, project: Option<u32>) -> Result<(), String> {
+    pub fn set_current_project(&mut self, project: Option<u32>, now: i64) -> Result<(), String> {
         if project.is_some_and(|id| !self.projects.iter().any(|p| p.id == id)) {
             return Err("unknown project".into());
         }
+        self.flush(now);
         self.current_project = project;
         Ok(())
+    }
+
+    /// Give the running stretch since the last flush to the current project, so
+    /// time before a switch stays with the old project.
+    pub fn flush(&mut self, now: i64) {
+        let Some(run) = self.sessions.iter().find(|s| s.end.is_none()).map(|s| s.start) else {
+            self.segment_start = None;
+            return;
+        };
+        let from = self.segment_start.unwrap_or(run).max(run);
+        if let Some(p) = self.current_project
+            && now > from
+            && self.assign(p, from, now, now).is_err()
+        {
+            return;
+        }
+        self.segment_start = Some(now.max(from));
     }
 
     /// Remove a project together with its assignments.
@@ -275,11 +293,14 @@ impl Data {
     pub fn start(&mut self, now: i64) {
         if !self.sessions.iter().any(|s| s.end.is_none()) {
             self.sessions.push(Session { start: now, end: None });
+            self.segment_start = Some(now);
         }
     }
 
     /// End the running session at `now`, if any. Paused time is never logged.
     pub fn pause(&mut self, now: i64) {
+        self.flush(now);
+        self.segment_start = None;
         for s in self.sessions.iter_mut().filter(|s| s.end.is_none()) {
             s.end = Some(now.max(s.start));
         }
@@ -426,12 +447,50 @@ mod tests {
     #[test]
     fn current_project_is_validated_and_cleared_on_removal() {
         let mut d = with_project();
-        assert!(d.set_current_project(Some(2)).is_err());
-        d.set_current_project(Some(1)).unwrap();
+        assert!(d.set_current_project(Some(2), 0).is_err());
+        d.set_current_project(Some(1), 0).unwrap();
         assert_eq!(d.current_project, Some(1));
         d.remove_project(1).unwrap();
         assert_eq!(d.current_project, None);
-        d.set_current_project(None).unwrap();
+        d.set_current_project(None, 0).unwrap();
+    }
+
+    #[test]
+    fn running_time_goes_to_the_current_project() {
+        let mut d = with_project();
+        d.set_current_project(Some(1), 0).unwrap();
+        d.start(100);
+        d.pause(150);
+        assert_eq!(d.assignments, vec![a(100, 150, 1)]);
+        d.set_current_project(None, 0).unwrap();
+        d.start(200);
+        d.pause(250); // no project: stays unassigned
+        assert_eq!(d.assignments, vec![a(100, 150, 1)]);
+    }
+
+    #[test]
+    fn switching_while_running_splits_the_assignment() {
+        let mut d = with_project();
+        d.add_project("B", "#00ff00").unwrap();
+        d.set_current_project(Some(1), 0).unwrap();
+        d.start(100);
+        d.set_current_project(Some(2), 130).unwrap();
+        d.set_current_project(None, 160).unwrap();
+        d.set_current_project(Some(1), 170).unwrap(); // 160..170 stays unassigned
+        d.pause(200);
+        assert_eq!(d.assignments, vec![a(100, 130, 1), a(130, 160, 2), a(170, 200, 1)]);
+        assert_eq!(d.sessions, vec![Session { start: 100, end: Some(200) }]);
+    }
+
+    #[test]
+    fn flush_keeps_the_session_running_and_manual_edits_before_it() {
+        let mut d = with_project();
+        d.set_current_project(Some(1), 0).unwrap();
+        d.start(100);
+        d.flush(120);
+        d.flush(120); // idempotent
+        assert_eq!(d.assignments, vec![a(100, 120, 1)]);
+        assert_eq!(d.sessions[0].end, None);
     }
 
     #[test]
