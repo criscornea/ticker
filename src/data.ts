@@ -23,6 +23,7 @@ export interface Data {
   sessions: Session[];
   projects: Project[];
   assignments: Assignment[];
+  currentProject: number | null;
 }
 
 export const getData = () => invoke<Data>("get_data");
@@ -35,6 +36,7 @@ export const addProject = (name: string, color: string) => invoke<Data>("add_pro
 export const updateProject = (id: number, name: string, color: string) =>
   invoke<Data>("update_project", { id, name, color });
 export const removeProject = (id: number) => invoke<Data>("remove_project", { id });
+export const setCurrentProject = (project: number | null) => invoke<Data>("set_current_project", { project });
 export const assignRange = (project: number, start: number, end: number) =>
   invoke<Data>("assign_range", { project, start, end });
 

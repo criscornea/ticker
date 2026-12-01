@@ -17,6 +17,7 @@ const base: Data = {
     { start: at(10, 9), end: at(10, 11), project: 1 },
     { start: at(11, 9), end: at(11, 10), project: 2 },
   ],
+  currentProject: null,
 };
 
 test("slices per project plus unassigned, clipped to the month", () => {

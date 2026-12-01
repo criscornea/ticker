@@ -18,12 +18,12 @@ test("clips a session crossing midnight to the day", () => {
 });
 
 test("remaining is goal minus logged", () => {
-  const data = { defaultGoalMinutes: 60, goalOverrides: {}, sessions: [{ start: at(9), end: at(9, 20) }], projects: [], assignments: [] };
+  const data = { defaultGoalMinutes: 60, goalOverrides: {}, sessions: [{ start: at(9), end: at(9, 20) }], projects: [], assignments: [], currentProject: null };
   expect(remainingSeconds(data, at(12))).toBe(40 * 60);
 });
 
 test("override wins for its day only", () => {
-  const data = { defaultGoalMinutes: 480, goalOverrides: { "2026-06-15": 120 }, sessions: [], projects: [], assignments: [] };
+  const data = { defaultGoalMinutes: 480, goalOverrides: { "2026-06-15": 120 }, sessions: [], projects: [], assignments: [], currentProject: null };
   expect(goalMinutes(data, at(12))).toBe(120);
   expect(goalMinutes(data, at(12, 0, 16))).toBe(480);
 });

@@ -34,6 +34,10 @@ pub struct Data {
     pub sessions: Vec<Session>,
     pub projects: Vec<Project>,
     pub assignments: Vec<Assignment>,
+    /// Project that newly worked time is assigned to; `None` leaves it unassigned.
+    pub current_project: Option<u32>,
+    /// Start of the running stretch not yet assigned (unix ms).
+    pub segment_start: Option<i64>,
 }
 
 impl Default for Data {
@@ -44,6 +48,8 @@ impl Default for Data {
             sessions: Vec::new(),
             projects: Vec::new(),
             assignments: Vec::new(),
+            current_project: None,
+            segment_start: None,
         }
     }
 }
@@ -212,6 +218,15 @@ impl Data {
         Ok(())
     }
 
+    /// Choose the current project (or none).
+    pub fn set_current_project(&mut self, project: Option<u32>) -> Result<(), String> {
+        if project.is_some_and(|id| !self.projects.iter().any(|p| p.id == id)) {
+            return Err("unknown project".into());
+        }
+        self.current_project = project;
+        Ok(())
+    }
+
     /// Remove a project together with its assignments.
     pub fn remove_project(&mut self, id: u32) -> Result<(), String> {
         if !self.projects.iter().any(|p| p.id == id) {
@@ -219,6 +234,9 @@ impl Data {
         }
         self.projects.retain(|p| p.id != id);
         self.assignments.retain(|a| a.project != id);
+        if self.current_project == Some(id) {
+            self.current_project = None;
+        }
         Ok(())
     }
 
@@ -403,6 +421,17 @@ mod tests {
         assert_eq!(d.assignments, vec![a(0, 20, 1), a(60, 100, 1), a(40, 60, 2), a(20, 40, 1)]);
         d.assign(2, 0, 100, 0).unwrap(); // covers everything
         assert_eq!(d.assignments, vec![a(0, 100, 2)]);
+    }
+
+    #[test]
+    fn current_project_is_validated_and_cleared_on_removal() {
+        let mut d = with_project();
+        assert!(d.set_current_project(Some(2)).is_err());
+        d.set_current_project(Some(1)).unwrap();
+        assert_eq!(d.current_project, Some(1));
+        d.remove_project(1).unwrap();
+        assert_eq!(d.current_project, None);
+        d.set_current_project(None).unwrap();
     }
 
     #[test]
