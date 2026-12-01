@@ -7,3 +7,10 @@ export function formatDuration(totalSeconds: number): string {
   const sec = String(s % 60).padStart(2, "0");
   return `${sign}${h}:${m}:${sec}`;
 }
+
+/** Format goal minutes as "6h 15m", "8h" or "45m". */
+export function fmtGoal(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h && `${h}h`, (m || !h) && `${m}m`].filter(Boolean).join(" ");
+}

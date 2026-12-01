@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { snapRange, STEP_MS } from "./timeMath";
+import { atTime, snapRange, STEP_MS } from "./timeMath";
 
 const from = new Date(2026, 5, 15).getTime();
 const to = new Date(2026, 5, 16).getTime();
@@ -22,4 +22,11 @@ test("stays inside the day", () => {
   expect(snapRange(at(23, 50), to + 3600000, from, to)).toEqual([at(23, 45), to]);
   expect(snapRange(from - 3600000, at(1), from, to)).toEqual([from, at(1)]);
   expect(snapRange(to, to, from, to)).toEqual([to - STEP_MS, to]);
+});
+
+test("atTime parses HH:MM on the base day; end 00:00 is the next midnight", () => {
+  expect(atTime(at(12), "09:30")).toBe(at(9, 30));
+  expect(atTime(at(12), "00:00")).toBe(from);
+  expect(atTime(at(12), "00:00", true)).toBe(to);
+  expect(atTime(at(12), "")).toBeNull();
 });

@@ -48,13 +48,14 @@ impl Default for Data {
     }
 }
 
-const MAX_GOAL_MINUTES: u32 = 24 * 60;
+const MIN_GOAL_MINUTES: u32 = 15;
+const MAX_GOAL_MINUTES: u32 = 16 * 60;
 
 fn check_goal(minutes: u32) -> Result<(), String> {
-    if (1..=MAX_GOAL_MINUTES).contains(&minutes) {
+    if (MIN_GOAL_MINUTES..=MAX_GOAL_MINUTES).contains(&minutes) {
         Ok(())
     } else {
-        Err(format!("goal must be 1 to {MAX_GOAL_MINUTES} minutes"))
+        Err(format!("goal must be {MIN_GOAL_MINUTES} to {MAX_GOAL_MINUTES} minutes"))
     }
 }
 
@@ -78,6 +79,87 @@ fn check_project(name: &str, color: &str) -> Result<String, String> {
 }
 
 impl Data {
+    /// Merged, sorted logged intervals (a running session counts up to `now`).
+    fn logged(&self, now: i64) -> Vec<(i64, i64)> {
+        let mut logged: Vec<(i64, i64)> =
+            self.sessions.iter().map(|s| (s.start, s.end.unwrap_or(now))).filter(|(a, b)| b > a).collect();
+        logged.sort();
+        let mut merged: Vec<(i64, i64)> = Vec::new();
+        for (a, b) in logged {
+            match merged.last_mut() {
+                Some(l) if a <= l.1 => l.1 = l.1.max(b),
+                _ => merged.push((a, b)),
+            }
+        }
+        merged
+    }
+
+    /// Trim assignments to the logged intervals, dropping what falls outside any session.
+    fn cut_back(&mut self, now: i64) {
+        let merged = self.logged(now);
+        self.assignments = std::mem::take(&mut self.assignments)
+            .into_iter()
+            .flat_map(|a| {
+                merged
+                    .iter()
+                    .map(|&(s, e)| Assignment { start: a.start.max(s), end: a.end.min(e), project: a.project })
+                    .filter(|x| x.end > x.start)
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+    }
+
+    /// A finished session `[start, end)` must be non-empty, not in the future and
+    /// must not overlap any session other than `skip`.
+    fn check_session(&self, start: i64, end: i64, skip: Option<usize>, now: i64) -> Result<(), String> {
+        if start >= end {
+            return Err("session must end after it starts".into());
+        }
+        if end > now {
+            return Err("session cannot end in the future".into());
+        }
+        let clash = self
+            .sessions
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| Some(*i) != skip)
+            .any(|(_, s)| start < s.end.unwrap_or(now.max(s.start + 1)) && s.start < end);
+        if clash { Err("session overlaps another session".into()) } else { Ok(()) }
+    }
+
+    fn finished(&self, index: usize) -> Result<(), String> {
+        match self.sessions.get(index) {
+            None => Err("unknown session".into()),
+            Some(s) if s.end.is_none() => Err("cannot change a running session".into()),
+            Some(_) => Ok(()),
+        }
+    }
+
+    /// Change the start and end of a finished session; assignments outside it are cut back.
+    pub fn edit_session(&mut self, index: usize, start: i64, end: i64, now: i64) -> Result<(), String> {
+        self.finished(index)?;
+        self.check_session(start, end, Some(index), now)?;
+        self.sessions[index] = Session { start, end: Some(end) };
+        self.cut_back(now);
+        Ok(())
+    }
+
+    /// Delete a finished session; assignments outside any session are cut back.
+    pub fn delete_session(&mut self, index: usize, now: i64) -> Result<(), String> {
+        self.finished(index)?;
+        self.sessions.remove(index);
+        self.cut_back(now);
+        Ok(())
+    }
+
+    /// Add a missing finished session.
+    pub fn add_session(&mut self, start: i64, end: i64, now: i64) -> Result<(), String> {
+        self.check_session(start, end, None, now)?;
+        self.sessions.push(Session { start, end: Some(end) });
+        self.sessions.sort_by_key(|s| s.start);
+        Ok(())
+    }
+
     pub fn add_project(&mut self, name: &str, color: &str) -> Result<(), String> {
         let name = check_project(name, color)?;
         let id = self.projects.iter().map(|p| p.id).max().map_or(1, |m| m + 1);
@@ -102,16 +184,7 @@ impl Data {
         if start >= end {
             return Err("range must end after it starts".into());
         }
-        let mut logged: Vec<(i64, i64)> =
-            self.sessions.iter().map(|s| (s.start, s.end.unwrap_or(now))).filter(|(a, b)| b > a).collect();
-        logged.sort();
-        let mut merged: Vec<(i64, i64)> = Vec::new();
-        for (a, b) in logged {
-            match merged.last_mut() {
-                Some(l) if a <= l.1 => l.1 = l.1.max(b),
-                _ => merged.push((a, b)),
-            }
-        }
+        let merged = self.logged(now);
         let parts: Vec<Assignment> = merged
             .into_iter()
             .map(|(a, b)| (a.max(start), b.min(end)))
@@ -254,8 +327,8 @@ mod tests {
     #[test]
     fn default_goal_is_validated() {
         let mut d = Data::default();
-        assert!(d.set_default_goal(0).is_err());
-        assert!(d.set_default_goal(1441).is_err());
+        assert!(d.set_default_goal(14).is_err());
+        assert!(d.set_default_goal(961).is_err());
         assert_eq!(d.default_goal_minutes, 480);
         d.set_default_goal(360).unwrap();
         assert_eq!(d.default_goal_minutes, 360);
@@ -266,7 +339,7 @@ mod tests {
         let mut d = Data::default();
         d.set_goal_override("2026-06-15", Some(120)).unwrap();
         assert_eq!(d.goal_overrides["2026-06-15"], 120);
-        assert!(d.set_goal_override("2026-06-15", Some(0)).is_err());
+        assert!(d.set_goal_override("2026-06-15", Some(961)).is_err());
         assert!(d.set_goal_override("bad", Some(60)).is_err());
         assert_eq!(d.goal_overrides["2026-06-15"], 120);
         d.set_goal_override("2026-06-15", None).unwrap();
@@ -340,6 +413,58 @@ mod tests {
         assert!(d.assign(1, 20, 20, 0).is_err()); // empty range
         assert!(d.assign(1, 25, 30, 0).is_err()); // no logged time
         assert!(d.assignments.is_empty());
+    }
+
+    #[test]
+    fn edit_shortening_cuts_back_assignments() {
+        let mut d = with_project();
+        d.sessions = vec![session(0, 100), session(200, 300)];
+        d.assignments = vec![a(50, 250, 1)];
+        d.edit_session(0, 0, 70, 1000).unwrap();
+        assert_eq!(d.assignments, vec![a(50, 70, 1), a(200, 250, 1)]);
+        // Extending keeps assignments as they are.
+        d.edit_session(0, 0, 90, 1000).unwrap();
+        assert_eq!(d.assignments, vec![a(50, 70, 1), a(200, 250, 1)]);
+    }
+
+    #[test]
+    fn delete_cuts_back_and_drops_assignments() {
+        let mut d = with_project();
+        d.sessions = vec![session(0, 100), session(200, 300)];
+        d.assignments = vec![a(50, 250, 1), a(220, 280, 1)];
+        d.delete_session(1, 1000).unwrap();
+        assert_eq!(d.sessions, vec![session(0, 100)]);
+        assert_eq!(d.assignments, vec![a(50, 100, 1)]);
+        d.delete_session(0, 1000).unwrap();
+        assert!(d.assignments.is_empty());
+    }
+
+    #[test]
+    fn cut_back_keeps_assignments_inside_running_session() {
+        let mut d = with_project();
+        d.sessions = vec![session(0, 100), Session { start: 200, end: None }];
+        d.assignments = vec![a(10, 20, 1), a(210, 240, 1)];
+        d.delete_session(0, 300).unwrap();
+        assert_eq!(d.assignments, vec![a(210, 240, 1)]);
+    }
+
+    #[test]
+    fn session_edits_are_validated() {
+        let mut d = with_project();
+        d.sessions = vec![session(0, 100), session(200, 300), Session { start: 400, end: None }];
+        assert!(d.edit_session(0, 50, 50, 1000).is_err()); // empty
+        assert!(d.edit_session(0, 0, 250, 1000).is_err()); // overlaps next
+        assert!(d.edit_session(0, 0, 2000, 1000).is_err()); // future
+        assert!(d.edit_session(2, 400, 500, 1000).is_err()); // running
+        assert!(d.edit_session(9, 0, 10, 1000).is_err()); // unknown
+        assert!(d.delete_session(2, 1000).is_err());
+        assert!(d.delete_session(9, 1000).is_err());
+        assert!(d.add_session(90, 150, 1000).is_err()); // overlaps
+        assert!(d.add_session(350, 500, 1000).is_err()); // overlaps running
+        assert_eq!(d.sessions.len(), 3);
+        d.add_session(110, 190, 1000).unwrap();
+        assert_eq!(d.sessions[1], session(110, 190));
+        assert_eq!(d.sessions.len(), 4);
     }
 
     #[test]

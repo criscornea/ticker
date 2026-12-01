@@ -70,6 +70,12 @@ export function loggedSeconds(sessions: Session[], dayMs: number, now: number): 
   return Math.floor(ms / 1000);
 }
 
-export function remainingSeconds(data: Data, now: number): number {
-  return goalMinutes(data, now) * 60 - loggedSeconds(data.sessions, now, now);
+/** Seconds left of the goal for the day containing `day` (default: today), as of `now`. */
+export function remainingSeconds(data: Data, now: number, day: number = now): number {
+  return goalMinutes(data, day) * 60 - loggedSeconds(data.sessions, day, now);
 }
+
+export const editSession = (index: number, start: number, end: number) =>
+  invoke<Data>("edit_session", { index, start, end });
+export const deleteSession = (index: number) => invoke<Data>("delete_session", { index });
+export const addSession = (start: number, end: number) => invoke<Data>("add_session", { start, end });

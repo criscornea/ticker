@@ -3,18 +3,6 @@ autopilot: off
 
 Design: "Instrument" look (chosen by the user): always dark, translucent macOS window, huge monospaced digits, one warm accent, hairline dividers, square controls. Every screen uses the shared style tokens from M1.7.
 
-## Phase 4: Past days
-Branch: feat/p4-past-days
-Goal: Step to past days in the day view to correct their sessions and split them into projects.
-Done when: prev/next arrows in the day view step to past days, where the day's timeline can be split into projects; its sessions can have start/end changed, be deleted, or a missing session can be added; when a session is shortened or deleted, project assignments outside any session are cut back automatically; changes persist in ~/Desktop/ticker.json and are reflected in that day's timeline and countdown totals; cut-back logic is covered by unit tests; `scripts/check.sh` passes.
-Risk: high (deletes and rewrites stored work sessions)
-Status: todo
-- [ ] M4.1 Prev/next arrows in the day view to step to past days
-- [ ] M4.2 Edit a session's start and end time
-- [ ] M4.3 Delete a session
-- [ ] M4.4 Add a missing session to a day
-- [ ] M4.5 Cut back project assignments that fall outside sessions after an edit or delete, with unit tests
-
 ## Phase 5: Month view
 Branch: feat/p5-month
 Goal: A month view with a pie chart of time per project and hours worked against the month's total goal.
@@ -31,3 +19,4 @@ Status: todo
 - Phase 1: Daily countdown
 - Phase 2: Menu bar countdown
 - Phase 3: Projects and day timeline
+- Phase 4: Past days

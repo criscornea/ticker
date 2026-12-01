@@ -94,6 +94,21 @@ fn assign_range(store: State<Store>, project: u32, start: i64, end: i64) -> Resu
 }
 
 #[tauri::command]
+fn edit_session(store: State<Store>, index: usize, start: i64, end: i64) -> Result<Data, String> {
+    update(&store, |d| d.edit_session(index, start, end, now_ms()))
+}
+
+#[tauri::command]
+fn delete_session(store: State<Store>, index: usize) -> Result<Data, String> {
+    update(&store, |d| d.delete_session(index, now_ms()))
+}
+
+#[tauri::command]
+fn add_session(store: State<Store>, start: i64, end: i64) -> Result<Data, String> {
+    update(&store, |d| d.add_session(start, end, now_ms()))
+}
+
+#[tauri::command]
 fn remove_project(store: State<Store>, id: u32) -> Result<Data, String> {
     update(&store, |d| d.remove_project(id))
 }
@@ -152,7 +167,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![get_data, start, pause, set_default_goal, set_goal_override, add_project, update_project, remove_project, assign_range])
+        .invoke_handler(tauri::generate_handler![get_data, start, pause, set_default_goal, set_goal_override, add_project, update_project, remove_project, assign_range, edit_session, delete_session, add_session])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

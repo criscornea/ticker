@@ -6,13 +6,14 @@ interface Props {
   data: Data;
   run: (p: Promise<Data>) => void;
   now: number;
+  day: number;
 }
 
 const fmt = (ms: number, end = -1) => ms === end ? "24:00" : new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const HOURS = [0, 6, 12, 18, 24];
 
-export default function Timeline({ data, run, now }: Props) {
-  const [from, to] = dayRange(now);
+export default function Timeline({ data, run, now, day }: Props) {
+  const [from, to] = dayRange(day);
   const [drag, setDrag] = useState<[number, number] | null>(null); // raw instants while dragging
   const [sel, setSel] = useState<[number, number] | null>(null); // snapped selection
   const at = (e: React.PointerEvent<HTMLDivElement>) => {

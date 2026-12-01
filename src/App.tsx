@@ -3,6 +3,9 @@ import { listen } from "@tauri-apps/api/event";
 import { Data, dateKey, getData, goalMinutes, loggedSeconds, pauseSession, remainingSeconds, setDefaultGoal, setGoalOverride, startSession } from "./data";
 import Settings from "./Settings";
 import Timeline from "./Timeline";
+import GoalSlider from "./GoalSlider";
+import { Folder, Gear, List, Pause, Play } from "./icons";
+import Sessions from "./Sessions";
 import Projects from "./Projects";
 import { formatDuration } from "./format";
 
@@ -12,9 +15,11 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const [projects, setProjects] = useState(false);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [viewDay, setViewDay] = useState<number | null>(null); // noon of the selected past day; null = today
 
   const run = (p: Promise<Data>) =>
-    p.then((d) => { setData(d); setError(""); }).catch((e) => setError(String(e)));
+    p.then((d) => { setData(d); setError(""); return true; }).catch((e) => { setError(String(e)); return false; });
 
   useEffect(() => { run(getData()); }, []);
   useEffect(() => {
@@ -30,11 +35,11 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "Space" || e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
       e.preventDefault();
-      if (data && !settings && !projects) run(data.sessions.some((s) => s.end === null) ? pauseSession() : startSession());
+      if (data && viewDay === null && !settings && !projects) run(data.sessions.some((s) => s.end === null) ? pauseSession() : startSession());
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [data, settings, projects]);
+  }, [data, viewDay, settings, projects]);
 
   if (!data) return <main>{error || "Loading…"}</main>;
 
@@ -45,46 +50,50 @@ export default function App() {
 
   const running = data.sessions.some((s) => s.end === null);
   const toggle = () => run(running ? pauseSession() : startSession());
-  const goal = goalMinutes(data, now);
-  const worked = loggedSeconds(data.sessions, now, now);
+  const d0 = new Date(now);
+  const noon = (t: Date, back: number) => new Date(t.getFullYear(), t.getMonth(), t.getDate() - back, 12).getTime(); // noon avoids DST edges
+  const today = noon(d0, 0);
+  const day = viewDay !== null && viewDay < today ? viewDay : today;
+  const isToday = day === today;
+  const step = (back: number) => { const n = noon(new Date(day), back); setViewDay(n < today ? n : null); };
+  const goal = goalMinutes(data, day);
+  const worked = loggedSeconds(data.sessions, day, now);
   const pct = Math.min(100, (worked / (goal * 60)) * 100);
   const wm = Math.floor(worked / 60);
   const fmtH = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
   const goalH = goal % 60 === 0 ? `${goal / 60}h` : fmtH(goal);
-  const date = new Date(now).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
+  const date = new Date(day).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
 
   return (
     <main className={running ? "running" : ""}>
       <div className="bar" data-tauri-drag-region>
-        <span className="label" data-tauri-drag-region>{date}</span>
+        <button className="link" aria-label="Previous day" onClick={() => step(1)}>&lt;</button>
+        <span className="label date" data-tauri-drag-region>{date}</span>
+        <button className="link" aria-label="Next day" disabled={isToday} onClick={() => step(-1)}>&gt;</button>
       </div>
-      <p className="hero">{formatDuration(remainingSeconds(data, now)).replace(/^(-?)(\d):/, "$10$2:")}</p>
+      <p className="hero">{formatDuration(remainingSeconds(data, now, day)).replace(/^(-?)(\d):/, "$10$2:")}</p>
       <div className="rule"><span className="label">left</span></div>
       <div className="progress">
         <div className="track"><div className="fill" style={{ width: `${pct}%` }} /></div>
         <span className="label">{fmtH(wm)}/{goalH}</span>
       </div>
-      <Timeline data={data} run={run} now={now} />
+      {editing
+        ? <Sessions data={data} run={run} now={now} day={day} />
+        : <Timeline key={day} data={data} run={run} now={now} day={day} />}
       <div className="foot">
-        <button onClick={toggle}>{running ? "Pause" : "Start"}</button>
+        {isToday
+          ? <button className="icon" aria-label={running ? "Pause" : "Start"} data-tip={running ? "Pause" : "Start"} onClick={toggle}>{running ? <Pause /> : <Play />}</button>
+          : <button className="link" onClick={() => setViewDay(null)}>Today</button>}
+        <span className="group">
+          <button className="icon" aria-label="Sessions" data-tip="Sessions" onClick={() => setEditing(!editing)}><List /></button>
+          <button className="icon" aria-label="Projects" data-tip="Projects" onClick={() => setProjects(true)}><Folder /></button>
+          <button className="icon" aria-label="Settings" data-tip="Settings" onClick={() => setSettings(true)}><Gear /></button>
+        </span>
         <span className="goal">
-          <button className="link" onClick={() => setProjects(true)}>Projects</button>
-          <button className="link" onClick={() => setSettings(true)}>Settings</button>
-          {data.goalOverrides[dateKey(now)] !== undefined && (
-            <button className="link" onClick={() => run(setGoalOverride(dateKey(now), null))}>Reset</button>
+          {data.goalOverrides[dateKey(day)] !== undefined && (
+            <button className="link" onClick={() => run(setGoalOverride(dateKey(day), null))}>Reset</button>
           )}
-          <span className="label">goal</span>
-          <input
-            aria-label="Today's goal in hours"
-            key={goal}
-            type="number" min="0.25" max="24" step="0.25"
-            defaultValue={goal / 60}
-            onBlur={(e) => {
-              const m = Math.round(Number(e.target.value) * 60);
-              if (e.target.value !== "" && m >= 1 && m <= 24 * 60 && m !== goal)
-                run(setGoalOverride(dateKey(now), m));
-            }}
-          />
+          <GoalSlider label="Goal for this day" minutes={goal} onCommit={(m) => run(setGoalOverride(dateKey(day), m))} />
         </span>
       </div>
       {error && <p className="error" role="alert">{error}</p>}

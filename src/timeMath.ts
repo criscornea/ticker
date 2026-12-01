@@ -22,3 +22,17 @@ export function snapRange(a: number, b: number, from: number, to: number): [numb
   if (lo < from) lo = from;
   return [lo, hi];
 }
+
+/**
+ * Instant for an `HH:MM` value on the local day containing `base`, or null if not a time.
+ * With `isEnd`, 00:00 means the midnight that ends that day.
+ */
+export function atTime(base: number, value: string, isEnd = false): number | null {
+  const m = /^(\d\d):(\d\d)$/.exec(value);
+  if (!m) return null;
+  const d = new Date(base);
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  const next = isEnd && h === 0 && min === 0 ? 1 : 0;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + next, h, min).getTime();
+}
