@@ -67,6 +67,16 @@ impl Data {
         Ok(())
     }
 
+    /// Seconds left of the goal for the day `[from, to)` (unix ms) as of `now`; negative once exceeded.
+    pub fn remaining_seconds(&self, goal_minutes: u32, from: i64, to: i64, now: i64) -> i64 {
+        let logged: i64 = self
+            .sessions
+            .iter()
+            .map(|s| (s.end.unwrap_or(now).min(to) - s.start.max(from)).max(0))
+            .sum();
+        i64::from(goal_minutes) * 60 - logged / 1000
+    }
+
     /// Begin a session at `now` unless one is already running.
     pub fn start(&mut self, now: i64) {
         if !self.sessions.iter().any(|s| s.end.is_none()) {
@@ -126,6 +136,16 @@ mod tests {
                 Session { start: 30, end: Some(40) }
             ]
         );
+    }
+
+    #[test]
+    fn remaining_counts_only_the_day_and_running_session() {
+        let mut d = Data::default();
+        d.sessions.push(Session { start: 0, end: Some(5_000) }); // 5s before the day
+        d.sessions.push(Session { start: 8_000, end: Some(12_000) }); // 2s inside, 2s after
+        d.sessions.push(Session { start: 20_000, end: None }); // running, 3s so far
+        assert_eq!(d.remaining_seconds(1, 10_000, 30_000, 23_000), 60 - 2 - 3);
+        assert_eq!(d.remaining_seconds(1, 100_000, 130_000, 15_000), 60);
     }
 
     #[test]

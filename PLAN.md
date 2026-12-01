@@ -3,16 +3,6 @@ autopilot: off
 
 Design: "Instrument" look (chosen by the user): always dark, translucent macOS window, huge monospaced digits, one warm accent, hairline dividers, square controls. Every screen uses the shared style tokens from M1.7.
 
-## Phase 2: Menu bar countdown
-Branch: feat/p2-menubar
-Goal: The remaining time is shown as the macOS menu bar tray title, with a small menu to control the app.
-Done when: a tray item in the macOS menu bar shows the remaining time, updating live while a session runs and holding while paused; clicking it opens a menu with Start/Pause, Show window and Quit; Start/Pause from the menu has the same effect as the window button; Show window brings the main window to the front; Quit exits the app; `scripts/check.sh` passes.
-Risk: low
-Status: todo
-- [ ] M2.1 Tray item in the macOS menu bar showing the remaining time as its title
-- [ ] M2.2 Live tray title updates while a session runs
-- [ ] M2.3 Tray menu with Start/Pause, Show window and Quit
-
 ## Phase 3: Projects and day timeline
 Branch: feat/p3-timeline
 Goal: Split a day's logged time into projects by drag-selecting ranges on a timeline.
@@ -51,3 +41,4 @@ Status: todo
 
 ## Done
 - Phase 1: Daily countdown
+- Phase 2: Menu bar countdown

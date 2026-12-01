@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { Data, dateKey, getData, goalMinutes, loggedSeconds, pauseSession, remainingSeconds, setDefaultGoal, setGoalOverride, startSession } from "./data";
 import Settings from "./Settings";
 import { formatDuration } from "./format";
@@ -13,6 +14,10 @@ export default function App() {
     p.then((d) => { setData(d); setError(""); }).catch((e) => setError(String(e)));
 
   useEffect(() => { run(getData()); }, []);
+  useEffect(() => {
+    const un = listen<Data>("data-changed", (e) => setData(e.payload));
+    return () => { un.then((f) => f()); };
+  }, []);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
