@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Data, dateKey, getData, goalMinutes, loggedSeconds, pauseSession, remainingSeconds, setDefaultGoal, setGoalOverride, startSession } from "./data";
 import Settings from "./Settings";
+import Timeline from "./Timeline";
+import Projects from "./Projects";
 import { formatDuration } from "./format";
 
 export default function App() {
   const [data, setData] = useState<Data | null>(null);
   const [now, setNow] = useState(Date.now());
   const [settings, setSettings] = useState(false);
+  const [projects, setProjects] = useState(false);
   const [error, setError] = useState("");
 
   const run = (p: Promise<Data>) =>
@@ -27,16 +30,18 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "Space" || e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
       e.preventDefault();
-      if (data && !settings) run(data.sessions.some((s) => s.end === null) ? pauseSession() : startSession());
+      if (data && !settings && !projects) run(data.sessions.some((s) => s.end === null) ? pauseSession() : startSession());
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [data, settings]);
+  }, [data, settings, projects]);
 
   if (!data) return <main>{error || "Loading…"}</main>;
 
   if (settings)
     return <Settings data={data} onSave={(m) => run(setDefaultGoal(m))} onClose={() => setSettings(false)} />;
+
+  if (projects) return <Projects data={data} run={run} onClose={() => setProjects(false)} />;
 
   const running = data.sessions.some((s) => s.end === null);
   const toggle = () => run(running ? pauseSession() : startSession());
@@ -59,9 +64,11 @@ export default function App() {
         <div className="track"><div className="fill" style={{ width: `${pct}%` }} /></div>
         <span className="label">{fmtH(wm)}/{goalH}</span>
       </div>
+      <Timeline data={data} run={run} now={now} />
       <div className="foot">
         <button onClick={toggle}>{running ? "Pause" : "Start"}</button>
         <span className="goal">
+          <button className="link" onClick={() => setProjects(true)}>Projects</button>
           <button className="link" onClick={() => setSettings(true)}>Settings</button>
           {data.goalOverrides[dateKey(now)] !== undefined && (
             <button className="link" onClick={() => run(setGoalOverride(dateKey(now), null))}>Reset</button>

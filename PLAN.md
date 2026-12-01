@@ -3,18 +3,6 @@ autopilot: off
 
 Design: "Instrument" look (chosen by the user): always dark, translucent macOS window, huge monospaced digits, one warm accent, hairline dividers, square controls. Every screen uses the shared style tokens from M1.7.
 
-## Phase 3: Projects and day timeline
-Branch: feat/p3-timeline
-Goal: Split a day's logged time into projects by drag-selecting ranges on a timeline.
-Done when: projects (name and colour) can be added, edited and removed from a flat list; the day timeline shows the logged sessions; drag-selecting snaps to 15-minute steps; a selected range can be assigned to a project but only the parts covering logged sessions are kept; a new assignment replaces the overlapping part of existing ones; assignments persist in ~/Desktop/ticker.json and show in the project's colour after restart; clipping and replace logic are covered by unit tests; `scripts/check.sh` passes.
-Risk: low
-Status: todo
-- [ ] M3.1 Project list with name and colour, saved to the JSON file
-- [ ] M3.2 Day timeline rendering the day's logged sessions
-- [ ] M3.3 Drag-select on the timeline snapped to 15-minute steps, with unit tests for snapping
-- [ ] M3.4 Assign a selected range to a project, clipped to logged sessions, with unit tests
-- [ ] M3.5 New assignments replace the overlapping part of existing ones, with unit tests
-
 ## Phase 4: Past days
 Branch: feat/p4-past-days
 Goal: Step to past days in the day view to correct their sessions and split them into projects.
@@ -42,3 +30,4 @@ Status: todo
 ## Done
 - Phase 1: Daily countdown
 - Phase 2: Menu bar countdown
+- Phase 3: Projects and day timeline

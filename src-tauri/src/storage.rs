@@ -10,12 +10,30 @@ pub struct Session {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Project {
+    pub id: u32,
+    pub name: String,
+    /// `#rrggbb`
+    pub color: String,
+}
+
+/// Logged time `[start, end)` (unix ms) given to a project.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Assignment {
+    pub start: i64,
+    pub end: i64,
+    pub project: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Data {
     pub default_goal_minutes: u32,
     /// Goal overrides keyed by local date `YYYY-MM-DD`.
     pub goal_overrides: BTreeMap<String, u32>,
     pub sessions: Vec<Session>,
+    pub projects: Vec<Project>,
+    pub assignments: Vec<Assignment>,
 }
 
 impl Default for Data {
@@ -24,6 +42,8 @@ impl Default for Data {
             default_goal_minutes: 8 * 60,
             goal_overrides: BTreeMap::new(),
             sessions: Vec::new(),
+            projects: Vec::new(),
+            assignments: Vec::new(),
         }
     }
 }
@@ -45,7 +65,90 @@ fn check_date(date: &str) -> Result<(), String> {
     if ok { Ok(()) } else { Err(format!("invalid date: {date}")) }
 }
 
+fn check_project(name: &str, color: &str) -> Result<String, String> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 40 {
+        return Err("project name must be 1 to 40 characters".into());
+    }
+    let b = color.as_bytes();
+    if b.len() != 7 || b[0] != b'#' || !b[1..].iter().all(u8::is_ascii_hexdigit) {
+        return Err(format!("invalid colour: {color}"));
+    }
+    Ok(name.to_string())
+}
+
 impl Data {
+    pub fn add_project(&mut self, name: &str, color: &str) -> Result<(), String> {
+        let name = check_project(name, color)?;
+        let id = self.projects.iter().map(|p| p.id).max().map_or(1, |m| m + 1);
+        self.projects.push(Project { id, name, color: color.to_string() });
+        Ok(())
+    }
+
+    pub fn update_project(&mut self, id: u32, name: &str, color: &str) -> Result<(), String> {
+        let name = check_project(name, color)?;
+        let p = self.projects.iter_mut().find(|p| p.id == id).ok_or("unknown project")?;
+        p.name = name;
+        p.color = color.to_string();
+        Ok(())
+    }
+
+    /// Give `[start, end)` to a project, keeping only the parts that cover logged
+    /// sessions (a running session counts up to `now`).
+    pub fn assign(&mut self, project: u32, start: i64, end: i64, now: i64) -> Result<(), String> {
+        if !self.projects.iter().any(|p| p.id == project) {
+            return Err("unknown project".into());
+        }
+        if start >= end {
+            return Err("range must end after it starts".into());
+        }
+        let mut logged: Vec<(i64, i64)> =
+            self.sessions.iter().map(|s| (s.start, s.end.unwrap_or(now))).filter(|(a, b)| b > a).collect();
+        logged.sort();
+        let mut merged: Vec<(i64, i64)> = Vec::new();
+        for (a, b) in logged {
+            match merged.last_mut() {
+                Some(l) if a <= l.1 => l.1 = l.1.max(b),
+                _ => merged.push((a, b)),
+            }
+        }
+        let parts: Vec<Assignment> = merged
+            .into_iter()
+            .map(|(a, b)| (a.max(start), b.min(end)))
+            .filter(|(a, b)| b > a)
+            .map(|(start, end)| Assignment { start, end, project })
+            .collect();
+        if parts.is_empty() {
+            return Err("selection does not cover any logged time".into());
+        }
+        // Cut the new parts out of existing assignments (splitting them if needed).
+        for part in &parts {
+            self.assignments = std::mem::take(&mut self.assignments)
+                .into_iter()
+                .flat_map(|e| {
+                    if e.end <= part.start || e.start >= part.end {
+                        return vec![e];
+                    }
+                    let left = Assignment { end: part.start, ..e.clone() };
+                    let right = Assignment { start: part.end, ..e };
+                    [left, right].into_iter().filter(|x| x.end > x.start).collect()
+                })
+                .collect();
+        }
+        self.assignments.extend(parts);
+        Ok(())
+    }
+
+    /// Remove a project together with its assignments.
+    pub fn remove_project(&mut self, id: u32) -> Result<(), String> {
+        if !self.projects.iter().any(|p| p.id == id) {
+            return Err("unknown project".into());
+        }
+        self.projects.retain(|p| p.id != id);
+        self.assignments.retain(|a| a.project != id);
+        Ok(())
+    }
+
     /// Set (`Some`) or clear (`None`) the goal for one local date.
     pub fn set_goal_override(&mut self, date: &str, minutes: Option<u32>) -> Result<(), String> {
         check_date(date)?;
@@ -168,6 +271,75 @@ mod tests {
         assert_eq!(d.goal_overrides["2026-06-15"], 120);
         d.set_goal_override("2026-06-15", None).unwrap();
         assert!(d.goal_overrides.is_empty());
+    }
+
+    #[test]
+    fn projects_add_update_remove_and_validate() {
+        let mut d = Data::default();
+        d.add_project(" Alpha ", "#ff0000").unwrap();
+        d.add_project("Beta", "#00FF00").unwrap();
+        assert_eq!(d.projects[0].name, "Alpha");
+        assert_eq!(d.projects[1].id, 2);
+        assert!(d.add_project("", "#ff0000").is_err());
+        assert!(d.add_project("x", "red").is_err());
+        d.update_project(2, "Gamma", "#0000ff").unwrap();
+        assert_eq!(d.projects[1].name, "Gamma");
+        assert!(d.update_project(9, "x", "#000000").is_err());
+        d.assignments.push(Assignment { start: 0, end: 1, project: 1 });
+        d.remove_project(1).unwrap();
+        assert!(d.assignments.is_empty());
+        assert!(d.remove_project(1).is_err());
+        d.add_project("Delta", "#123456").unwrap();
+        assert_eq!(d.projects[1].id, 3); // ids are not reused while a higher one exists
+    }
+
+    fn session(start: i64, end: i64) -> Session {
+        Session { start, end: Some(end) }
+    }
+
+    fn a(start: i64, end: i64, project: u32) -> Assignment {
+        Assignment { start, end, project }
+    }
+
+    fn with_project() -> Data {
+        let mut d = Data::default();
+        d.add_project("A", "#ff0000").unwrap();
+        d
+    }
+
+    #[test]
+    fn assign_keeps_only_logged_parts() {
+        let mut d = with_project();
+        d.sessions = vec![session(10, 20), session(30, 40), Session { start: 50, end: None }];
+        d.assign(1, 15, 35, 100).unwrap();
+        assert_eq!(d.assignments, vec![a(15, 20, 1), a(30, 35, 1)]);
+        d.assignments.clear();
+        d.assign(1, 0, 60, 55).unwrap(); // running session counts up to now
+        assert_eq!(d.assignments, vec![a(10, 20, 1), a(30, 40, 1), a(50, 55, 1)]);
+    }
+
+    #[test]
+    fn assign_replaces_overlapping_parts() {
+        let mut d = with_project();
+        d.add_project("B", "#00ff00").unwrap();
+        d.sessions = vec![session(0, 100)];
+        d.assign(1, 0, 100, 0).unwrap();
+        d.assign(2, 30, 60, 0).unwrap(); // splits the old one
+        assert_eq!(d.assignments, vec![a(0, 30, 1), a(60, 100, 1), a(30, 60, 2)]);
+        d.assign(1, 20, 40, 0).unwrap(); // trims one, replaces part of another
+        assert_eq!(d.assignments, vec![a(0, 20, 1), a(60, 100, 1), a(40, 60, 2), a(20, 40, 1)]);
+        d.assign(2, 0, 100, 0).unwrap(); // covers everything
+        assert_eq!(d.assignments, vec![a(0, 100, 2)]);
+    }
+
+    #[test]
+    fn assign_rejects_bad_input() {
+        let mut d = with_project();
+        d.sessions = vec![session(10, 20)];
+        assert!(d.assign(2, 10, 20, 0).is_err()); // unknown project
+        assert!(d.assign(1, 20, 20, 0).is_err()); // empty range
+        assert!(d.assign(1, 25, 30, 0).is_err()); // no logged time
+        assert!(d.assignments.is_empty());
     }
 
     #[test]

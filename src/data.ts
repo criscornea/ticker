@@ -5,10 +5,24 @@ export interface Session {
   end: number | null; // null while running
 }
 
+export interface Project {
+  id: number;
+  name: string;
+  color: string; // #rrggbb
+}
+
+export interface Assignment {
+  start: number;
+  end: number;
+  project: number;
+}
+
 export interface Data {
   defaultGoalMinutes: number;
   goalOverrides: Record<string, number>; // keyed by local YYYY-MM-DD
   sessions: Session[];
+  projects: Project[];
+  assignments: Assignment[];
 }
 
 export const getData = () => invoke<Data>("get_data");
@@ -17,6 +31,12 @@ export const pauseSession = () => invoke<Data>("pause");
 export const setDefaultGoal = (minutes: number) => invoke<Data>("set_default_goal", { minutes });
 export const setGoalOverride = (date: string, minutes: number | null) =>
   invoke<Data>("set_goal_override", { date, minutes });
+export const addProject = (name: string, color: string) => invoke<Data>("add_project", { name, color });
+export const updateProject = (id: number, name: string, color: string) =>
+  invoke<Data>("update_project", { id, name, color });
+export const removeProject = (id: number) => invoke<Data>("remove_project", { id });
+export const assignRange = (project: number, start: number, end: number) =>
+  invoke<Data>("assign_range", { project, start, end });
 
 /** Local date key YYYY-MM-DD for `ms`. */
 export function dateKey(ms: number): string {

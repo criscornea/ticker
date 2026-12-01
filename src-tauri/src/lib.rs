@@ -78,6 +78,26 @@ fn set_goal_override(store: State<Store>, date: String, minutes: Option<u32>) ->
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[tauri::command]
+fn add_project(store: State<Store>, name: String, color: String) -> Result<Data, String> {
+    update(&store, |d| d.add_project(&name, &color))
+}
+
+#[tauri::command]
+fn update_project(store: State<Store>, id: u32, name: String, color: String) -> Result<Data, String> {
+    update(&store, |d| d.update_project(id, &name, &color))
+}
+
+#[tauri::command]
+fn assign_range(store: State<Store>, project: u32, start: i64, end: i64) -> Result<Data, String> {
+    update(&store, |d| d.assign(project, start, end, now_ms()))
+}
+
+#[tauri::command]
+fn remove_project(store: State<Store>, id: u32) -> Result<Data, String> {
+    update(&store, |d| d.remove_project(id))
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
@@ -132,7 +152,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![get_data, start, pause, set_default_goal, set_goal_override])
+        .invoke_handler(tauri::generate_handler![get_data, start, pause, set_default_goal, set_goal_override, add_project, update_project, remove_project, assign_range])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
