@@ -1,18 +1,7 @@
 # Plan: Ticker
 autopilot: off
 
-## Phase 1: Daily countdown
-Branch: feat/p1-countdown
-Goal: Start/Pause work sessions and see the remaining time against the day's goal, stored in ~/Desktop/ticker.json.
-Done when: `npm run tauri dev` opens a native-looking macOS window; Start begins the countdown, Pause stops it and paused time does not count; each session is saved as a start/end interval in ~/Desktop/ticker.json and survives an app restart; the default goal can be changed in settings and overridden for today only; `scripts/check.sh` passes (Vitest and cargo tests run).
-Risk: low
-Status: todo
-- [ ] M1.1 Scaffold Tauri v2 + React + TypeScript app with Vitest, minimalist native base styles (system font, no UI kit, square controls) and `scripts/check.sh`
-- [ ] M1.2 Rust storage module that loads and rewrites ~/Desktop/ticker.json, with unit tests
-- [ ] M1.3 Start/Pause commands that log each work session as a start/end interval
-- [ ] M1.4 Countdown view showing remaining time as today's goal minus today's logged sessions
-- [ ] M1.5 Settings view for the default daily goal
-- [ ] M1.6 Per-day goal override for today
+Design: "Instrument" look (chosen by the user): always dark, translucent macOS window, huge monospaced digits, one warm accent, hairline dividers, square controls. Every screen uses the shared style tokens from M1.7.
 
 ## Phase 2: Menu bar countdown
 Branch: feat/p2-menubar
@@ -61,3 +50,4 @@ Status: todo
 - [ ] M5.5 Prev/next arrows to move between months
 
 ## Done
+- Phase 1: Daily countdown

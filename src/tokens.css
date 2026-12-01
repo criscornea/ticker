@@ -1,0 +1,19 @@
+/* Shared design tokens ("Instrument" look). Reused by every screen. */
+:root {
+  color-scheme: dark;
+  --bg: rgba(20, 20, 22, 0.35);
+  --fg: #f2f2f4;
+  --fg-dim: #8e8e93;
+  --fg-faint: #5a5a5f;
+  --line: rgba(255, 255, 255, 0.14);
+  --accent: #ff9f0a;
+  --font-ui: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-label: 10px;
+  --fs-body: 12px;
+  --fs-hero: 56px;
+  --ls-label: 0.14em;
+  --space-1: 6px;
+  --space-2: 12px;
+  --space-3: 20px;
+}

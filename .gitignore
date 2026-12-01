@@ -17,3 +17,8 @@ dist/
 build/
 var/
 *.log
+
+.DS_Store
+dist-ssr
+src-tauri/target/
+src-tauri/gen/
