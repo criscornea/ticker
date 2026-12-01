@@ -7,7 +7,7 @@ import GoalSlider from "./GoalSlider";
 import { Calendar, Folder, Gear, List, Pause, Play } from "./icons";
 import Sessions from "./Sessions";
 import Projects from "./Projects";
-import ProjectPicker from "./ProjectPicker";
+import ProjectPicker, { NONE_COLOR } from "./ProjectPicker";
 import Month from "./Month";
 import { formatDuration } from "./format";
 
@@ -70,7 +70,7 @@ export default function App() {
   const date = new Date(day).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
 
   return (
-    <main className={running ? "running" : ""}>
+    <main className={running ? "running" : ""} style={{ "--cur": isToday ? (data.projects.find((p) => p.id === data.currentProject)?.color ?? NONE_COLOR) : undefined } as React.CSSProperties}>
       <div className="bar" data-tauri-drag-region>
         <button className="link" aria-label="Previous day" onClick={() => step(1)}>&lt;</button>
         <span className="label date" data-tauri-drag-region>{date}</span>

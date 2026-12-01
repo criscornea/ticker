@@ -38,7 +38,7 @@ main {
   margin: var(--space-1) 0 0;
   color: var(--fg-dim);
 }
-.running .hero { color: var(--accent); }
+.running .hero { color: var(--cur, var(--accent)); }
 .rule {
   display: flex;
   align-items: center;
@@ -54,7 +54,8 @@ main {
   margin-top: var(--space-2);
 }
 .track { flex: 1; height: 3px; background: var(--line); }
-.fill { height: 100%; background: var(--accent); }
+.fill { height: 100%; background: var(--cur, var(--accent)); }
+main:not(.running) .fill { opacity: 0.4; }
 .progress .label { font-family: var(--font-mono); letter-spacing: 0; text-transform: none; }
 .foot {
   margin-top: auto;
