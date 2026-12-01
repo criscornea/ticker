@@ -4,9 +4,10 @@ import { Data, dateKey, getData, goalMinutes, loggedSeconds, pauseSession, remai
 import Settings from "./Settings";
 import Timeline from "./Timeline";
 import GoalSlider from "./GoalSlider";
-import { Folder, Gear, List, Pause, Play } from "./icons";
+import { Calendar, Folder, Gear, List, Pause, Play } from "./icons";
 import Sessions from "./Sessions";
 import Projects from "./Projects";
+import Month from "./Month";
 import { formatDuration } from "./format";
 
 export default function App() {
@@ -14,6 +15,7 @@ export default function App() {
   const [now, setNow] = useState(Date.now());
   const [settings, setSettings] = useState(false);
   const [projects, setProjects] = useState(false);
+  const [month, setMonth] = useState<number | null>(null); // first instant of the shown month; null = closed
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
   const [viewDay, setViewDay] = useState<number | null>(null); // noon of the selected past day; null = today
@@ -35,11 +37,11 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "Space" || e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
       e.preventDefault();
-      if (data && viewDay === null && !settings && !projects) run(data.sessions.some((s) => s.end === null) ? pauseSession() : startSession());
+      if (data && viewDay === null && !settings && !projects && month === null) run(data.sessions.some((s) => s.end === null) ? pauseSession() : startSession());
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [data, viewDay, settings, projects]);
+  }, [data, viewDay, settings, projects, month]);
 
   if (!data) return <main>{error || "Loading…"}</main>;
 
@@ -47,6 +49,8 @@ export default function App() {
     return <Settings data={data} onSave={(m) => run(setDefaultGoal(m))} onClose={() => setSettings(false)} />;
 
   if (projects) return <Projects data={data} run={run} onClose={() => setProjects(false)} />;
+
+  if (month !== null) return <Month data={data} now={now} month={month} onMove={(n) => setMonth(new Date(month).setMonth(new Date(month).getMonth() + n))} onClose={() => setMonth(null)} />;
 
   const running = data.sessions.some((s) => s.end === null);
   const toggle = () => run(running ? pauseSession() : startSession());
@@ -86,13 +90,11 @@ export default function App() {
           : <button className="link" onClick={() => setViewDay(null)}>Today</button>}
         <span className="group">
           <button className="icon" aria-label="Sessions" data-tip="Sessions" onClick={() => setEditing(!editing)}><List /></button>
+          <button className="icon" aria-label="Month" data-tip="Month" onClick={() => setMonth(new Date(now).setDate(1))}><Calendar /></button>
           <button className="icon" aria-label="Projects" data-tip="Projects" onClick={() => setProjects(true)}><Folder /></button>
           <button className="icon" aria-label="Settings" data-tip="Settings" onClick={() => setSettings(true)}><Gear /></button>
         </span>
         <span className="goal">
-          {data.goalOverrides[dateKey(day)] !== undefined && (
-            <button className="link" onClick={() => run(setGoalOverride(dateKey(day), null))}>Reset</button>
-          )}
           <GoalSlider label="Goal for this day" minutes={goal} onCommit={(m) => run(setGoalOverride(dateKey(day), m))} />
         </span>
       </div>
